@@ -1,22 +1,24 @@
 import multer from "multer";
-import path from "node:path";
 
-const storage = multer.diskStorage({
-  destination: "uploads/",
-  filename: (req, file, callback) => {
-    const extension = path.extname(file.originalname);
-    callback(null, `${Date.now()}${extension}`);
-  },
-});
+export const MAX_COVER_BYTES = 4 * 1024 * 1024; // product limit: 4 MB
+const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png"]);
 
+export class UnsupportedFileError extends Error {
+  constructor() {
+    super("Only JPG and PNG cover images are allowed");
+    this.name = "UnsupportedFileError";
+  }
+}
+
+// memoryStorage: bytes stay in req.file.buffer and go straight to Cloudinary.
+// Nothing is written to the app server's disk, so covers survive server replacement.
 const upload = multer({
-  storage,
-  limits: { fileSize: 12 * 1024 * 1024 },
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_COVER_BYTES, files: 1 },
   fileFilter: (req, file, callback) => {
-    if (!file.mimetype.startsWith("image/")) {
-      return callback(new Error("Unsupported file"));
+    if (!ALLOWED_MIME_TYPES.has(file.mimetype)) {
+      return callback(new UnsupportedFileError());
     }
-
     callback(null, true);
   },
 });
